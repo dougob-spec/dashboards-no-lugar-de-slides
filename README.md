@@ -8,7 +8,7 @@ Funciona com qualquer assistente de IA que aceite texto, ou sem IA nenhuma. Não
 
 ## Comece em três passos
 
-1. No GitHub, use **Code > Download ZIP**, extraia tudo e abra `modelo/index.html` com dois cliques.
+1. [Baixe o ZIP](https://github.com/dougob-spec/dashboards-no-lugar-de-slides/releases/latest/download/dashboards-no-lugar-de-slides.zip), extraia tudo e abra `modelo/index.html` com dois cliques.
 2. Copie o pedido de [prompts/1-criar-dashboard.md](prompts/1-criar-dashboard.md) para a sua IA, junto com o conteúdo de `modelo/dados.js` e as suas informações.
 3. Substitua o conteúdo de `dados.js` pela resposta, salve e recarregue a página.
 
