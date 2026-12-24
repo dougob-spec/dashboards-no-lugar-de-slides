@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<style>
+/* Para usar as cores da sua empresa, altere só este bloco. */
+:root {
+  --fundo: #f5f5f3; --cartao: #ffffff; --texto: #191919; --texto-2: #5f5f5f; --linha: #e2e2df;
+  --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894;
+  --bom: #0aac23; --ruim: #dc3c3d;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --fundo: #101010; --cartao: #191919; --texto: #efefef; --texto-2: #a6a6a6; --linha: #333333;
+    --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.5 system-ui, "Segoe UI", Arial, sans-serif; }
+.pagina { max-width: 1080px; margin: 0 auto; padding: 28px 20px 48px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 20px; line-height: 1.3; margin: 0 0 4px; }
+p { margin: 0; }
+.apoio { color: var(--texto-2); font-size: 14px; }
+.cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 10px; padding: 20px; margin-top: 16px; }
+.decisao { border-left: 5px solid var(--serie-1); }
+.decisao strong { display: block; font-size: 19px; line-height: 1.4; margin: 2px 0 6px; }
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-top: 16px; }
+.indicadores .cartao { margin: 0; }
+.valor { font-size: 30px; font-weight: 650; line-height: 1.25; }
+.situacao { font-size: 14px; font-weight: 600; }
+.marca { display: inline-block; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 12px; line-height: 18px; text-align: center; margin-right: 6px; }
+.marca.bom { background: var(--bom); } .marca.ruim { background: var(--ruim); }
+.grafico { margin-top: 12px; position: relative; }
+svg { display: block; width: 100%; height: auto; }
+svg text { fill: var(--texto-2); font-size: 13px; }
+svg text.forte { fill: var(--texto); font-weight: 600; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 14px; }
+.legenda i { display: inline-block; width: 16px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.rolagem { overflow-x: auto; margin-top: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { color: var(--texto-2); font-size: 13px; font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tfoot td { font-weight: 650; border-bottom: 0; }
+ul { margin: 10px 0 0; padding-left: 20px; } li { margin-bottom: 6px; }
+details { margin-top: 12px; font-size: 14px; } summary { cursor: pointer; color: var(--texto-2); }
+.dica { position: absolute; pointer-events: none; background: var(--texto); color: var(--cartao); font-size: 13px; line-height: 1.4; padding: 6px 10px; border-radius: 6px; white-space: pre; z-index: 2; }
+.barra-acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-bottom: 12px; }
+button { font: inherit; font-size: 14px; color: var(--texto); background: var(--cartao); border: 1px solid var(--linha); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+button:hover { border-color: var(--texto-2); } button:focus-visible, summary:focus-visible { outline: 2px solid var(--serie-1); outline-offset: 2px; }
+.erro { border-left: 5px solid var(--ruim); }
+.navegacao { display: none; }
+footer { margin-top: 20px; }
+
+/* Modo apresentação: um bloco por vez */
+.apresentando .barra-acoes, .apresentando footer { display: none; }
+.apresentando .bloco { display: none; }
+.apresentando .bloco.ativo { display: block; }
+.apresentando .pagina { max-width: 1280px; padding-top: 4vh; font-size: 19px; }
+.apresentando h2 { font-size: 28px; }
+.apresentando .navegacao { display: flex; position: fixed; right: 20px; bottom: 16px; gap: 8px; align-items: center; font-size: 14px; }
+
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  body { background: #fff; }
+  .pagina { max-width: none; padding: 0; }
+  .barra-acoes, .navegacao, details, .dica { display: none !important; }
+  .bloco { display: block !important; break-inside: avoid; }
+  .cartao { break-inside: avoid; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="pagina" id="pagina"></div>
+<script src="dados.js"></script>
+<script>
+(function () {
+  'use strict';
+  // Cópia da página ainda vazia, usada no botão "Salvar em um arquivo".
+  var original = document.documentElement.cloneNode(true);
+  var pagina = document.getElementById('pagina');
+  var D = window.DADOS;
+  var CORES = ['var(--serie-1)', 'var(--serie-2)', 'var(--serie-3)'];
+
+  function criar(tag, atributos) {
+    var svg = /^(svg|g|path|line|rect|circle|text)$/.test(tag);
+    var no = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+    Object.keys(atributos || {}).forEach(function (k) { no.setAttribute(k, atributos[k]); });
+    for (var i = 2; i < arguments.length; i++) {
+      var f = arguments[i];
+      if (f === null || f === undefined || f === '') continue;
+      no.appendChild(f.nodeType ? f : document.createTextNode(String(f)));
+    }
+    return no;
+  }
+
+  function formatar(v, o) {
+    if (v === null || v === undefined || v === '') return '-';
+    if (typeof v !== 'number') return String(v);
+    o = o || {};
+    var casas = o.casas === undefined ? (o.formato === 'percentual' ? 1 : 0) : o.casas;
+    var regra = { maximumFractionDigits: casas, minimumFractionDigits: o.formato === 'percentual' && v % 1 === 0 ? 0 : casas };
+    if (o.formato === 'moeda') { regra.style = 'currency'; regra.currency = D.moeda || 'BRL'; }
+    if (o.compacto) { regra.notation = 'compact'; regra.minimumFractionDigits = 0; regra.maximumFractionDigits = 2; }
+    var t = v.toLocaleString('pt-BR', regra);
+    if (o.formato === 'percentual') return t + '%';
+    return o.unidade ? t + ' ' + o.unidade : t;
+  }
+
+  /* Conferência dos dados: a página avisa o que está errado em vez de mostrar um gráfico incorreto. */
+  function conferir() {
+    if (!D) return ['O arquivo dados.js não foi lido. Confirme que ele está na mesma pasta e que não falta vírgula, aspas ou chave.'];
+    var e = [], numero = function (v) { return typeof v === 'number' && isFinite(v); };
+    if (!D.titulo) e.push('Falta o campo "titulo".');
+    (D.indicadores || []).forEach(function (k, i) {
+      var n = 'Indicador ' + (i + 1) + ' (' + (k.nome || 'sem nome') + '): ';
+      if (!numero(k.valor)) e.push(n + '"valor" precisa ser número, sem aspas, sem R$ e com ponto decimal.');
+      ['meta', 'anterior'].forEach(function (c) { if (k[c] !== undefined && !numero(k[c])) e.push(n + '"' + c + '" precisa ser número.'); });
+      if (k.meta !== undefined && k.melhor !== 'maior' && k.melhor !== 'menor') e.push(n + 'informe em "melhor" se o bom é "maior" ou "menor".');
+    });
+    (D.secoes || []).forEach(function (s, i) {
+      var n = 'Seção ' + (i + 1) + ' (' + (s.titulo || 'sem título') + '): ';
+      if (s.tipo === 'linha') {
+        if (!Array.isArray(s.periodos) || s.periodos.length < 2) { e.push(n + 'são necessários ao menos dois "periodos".'); return; }
+        if (!Array.isArray(s.series) || !s.series.length) { e.push(n + 'falta "series".'); return; }
+        if (s.series.length > 3) e.push(n + 'use no máximo três séries. Divida em duas seções.');
+        s.series.forEach(function (x) {
+          if (!Array.isArray(x.valores) || x.valores.length !== s.periodos.length) e.push(n + 'a série "' + x.nome + '" precisa ter ' + s.periodos.length + ' valores, um por período.');
+          else if (!x.valores.every(function (v) { return v === null || numero(v); })) e.push(n + 'a série "' + x.nome + '" tem valor que não é número. Use null quando não houver dado.');
+          else if (!x.valores.some(numero)) e.push(n + 'a série "' + x.nome + '" não tem nenhum valor.');
+        });
+      } else if (s.tipo === 'barras') {
+        if (!Array.isArray(s.itens) || !s.itens.length) e.push(n + 'falta "itens".');
+        else if (!s.itens.every(function (x) { return numero(x.valor) && x.valor >= 0; })) e.push(n + 'todo item precisa de "valor" numérico, zero ou positivo.');
+      } else if (s.tipo === 'tabela') {
+        if (!Array.isArray(s.colunas) || !Array.isArray(s.linhas)) { e.push(n + 'faltam "colunas" ou "linhas".'); return; }
+        s.linhas.forEach(function (l, j) {
+          if (l.length !== s.colunas.length) e.push(n + 'a linha ' + (j + 1) + ' tem ' + l.length + ' valores para ' + s.colunas.length + ' colunas.');
+        });
+        s.colunas.forEach(function (c, j) {
+          if (c.somar && !s.linhas.every(function (l) { return numero(l[j]); })) e.push(n + 'a coluna "' + c.nome + '" é somada e tem valor que não é número.');
+        });
+      } else if (s.tipo === 'texto') {
+        if (!Array.isArray(s.itens)) e.push(n + 'falta "itens".');
+      } else e.push(n + 'tipo "' + s.tipo + '" não existe. Use linha, barras, tabela ou texto.');
+    });
+    return e;
+  }
+
+  function marcas(min, max) {
+    if (min === max) { max = min + 1; }
+    var bruto = (max - min) / 4, base = Math.pow(10, Math.floor(Math.log10(bruto)));
+    var passo = [1, 2, 2.5, 5, 10].map(function (m) { return m * base; }).filter(function (p) { return p >= bruto; })[0];
+    var r = [], i = Math.floor(min / passo), fim = Math.ceil(max / passo);
+    for (; i <= fim; i++) r.push(+(i * passo).toFixed(6));
+    return r;
+  }
+
+  function comDica(area) {
+    var dica = criar('div', { class: 'dica' }); dica.hidden = true; area.appendChild(dica);
+    return {
+      mostrar: function (texto, x, y) {
+        dica.textContent = texto; dica.hidden = false;
+        dica.style.left = Math.max(0, Math.min(x + 12, area.clientWidth - dica.offsetWidth)) + 'px';
+        dica.style.top = Math.max(0, y - dica.offsetHeight - 8) + 'px';
+      },
+      esconder: function () { dica.hidden = true; }
+    };
+  }
+
+  function desenharLinha(s, area, L) {
+    var A = 280, esq = 78, dir = 112, topo = 22, base = 30;
+    var todos = [];
+    s.series.forEach(function (x) { x.valores.forEach(function (v) { if (v !== null) todos.push(v); }); });
+    if (s.meta !== undefined) todos.push(s.meta);
+    var m = marcas(Math.min.apply(null, todos), Math.max.apply(null, todos));
+    var min = m[0], max = m[m.length - 1], n = s.periodos.length;
+    var X = function (i) { return esq + i * (L - esq - dir) / (n - 1); };
+    var Y = function (v) { return topo + (max - v) * (A - topo - base) / (max - min); };
+    var g = criar('svg', { viewBox: '0 0 ' + L + ' ' + A, role: 'img', 'aria-label': s.titulo });
+    var eixo = { formato: s.formato, unidade: '', casas: m.every(function (v) { return v % 1 === 0; }) ? 0 : max - min < 0.5 ? 2 : 1, compacto: Math.max(Math.abs(min), Math.abs(max)) >= 1000000 };
+    m.forEach(function (v) {
+      g.appendChild(criar('line', { x1: esq, x2: L - dir, y1: Y(v), y2: Y(v), stroke: 'var(--linha)' }));
+      g.appendChild(criar('text', { x: esq - 8, y: Y(v) + 4, 'text-anchor': 'end' }, formatar(v, eixo)));
+    });
+    var salto = Math.ceil(n / Math.max(2, Math.floor((L - esq - dir) / 64)));
+    s.periodos.forEach(function (p, i) {
+      if (i % salto === 0) g.appendChild(criar('text', { x: X(i), y: A - 8, 'text-anchor': 'middle' }, p));
+    });
+    if (s.meta !== undefined) {
+      g.appendChild(criar('line', { x1: esq, x2: L - dir, y1: Y(s.meta), y2: Y(s.meta), stroke: 'var(--texto-2)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+      g.appendChild(criar('text', { x: esq + 4, y: Y(s.meta) - 6 }, (s.nomeMeta || 'Meta') + ' ' + formatar(s.meta, s)));
+    }
+    var usados = [];
+    s.series.forEach(function (x, j) {
+      var d = '', solto = true, ultimo = -1;
+      x.valores.forEach(function (v, i) {
+        if (v === null) { solto = true; return; }
+        d += (solto ? 'M' : 'L') + X(i) + ' ' + Y(v); solto = false; ultimo = i;
+        // Ponto isolado, sem vizinho com dado, precisa de marcador para aparecer.
+        if ((i === 0 || x.valores[i - 1] === null) && (i === n - 1 || x.valores[i + 1] === null)) g.appendChild(criar('circle', { cx: X(i), cy: Y(v), r: 4, fill: CORES[j] }));
+      });
+      g.appendChild(criar('path', { d: d, fill: 'none', stroke: CORES[j], 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      var y = Y(x.valores[ultimo]);
+      g.appendChild(criar('circle', { cx: X(ultimo), cy: y, r: 5, fill: CORES[j], stroke: 'var(--cartao)', 'stroke-width': 2 }));
+      if (usados.every(function (u) { return Math.abs(u - y) > 16; })) {
+        g.appendChild(criar('text', { x: X(ultimo) + 10, y: y + 5, class: 'forte' }, formatar(x.valores[ultimo], s)));
+        usados.push(y);
+      }
+    });
+    var guia = criar('line', { y1: topo, y2: A - base, stroke: 'var(--texto-2)', visibility: 'hidden' });
+    g.appendChild(guia); area.appendChild(g);
+    var dica = comDica(area);
+    g.addEventListener('pointermove', function (ev) {
+      var x = ev.clientX - g.getBoundingClientRect().left;
+      var i = Math.max(0, Math.min(n - 1, Math.round((x - esq) / ((L - esq - dir) / (n - 1)))));
+      guia.setAttribute('x1', X(i)); guia.setAttribute('x2', X(i)); guia.setAttribute('visibility', 'visible');
+      dica.mostrar([s.periodos[i]].concat(s.series.map(function (q) { return q.nome + ': ' + formatar(q.valores[i], s); })).join('\n'), X(i), 110);
+    });
+    g.addEventListener('pointerleave', function () { guia.setAttribute('visibility', 'hidden'); dica.esconder(); });
+  }
+
+  function desenharBarras(s, area, L) {
+    var faixa = 38, A = s.itens.length * faixa + 4;
+    var esq = Math.min(210, L * 0.38), dir = 104;
+    var max = Math.max.apply(null, s.itens.map(function (x) { return x.valor; })) || 1;
+    var soma = s.itens.reduce(function (t, x) { return t + x.valor; }, 0);
+    var g = criar('svg', { viewBox: '0 0 ' + L + ' ' + A, role: 'img', 'aria-label': s.titulo });
+    area.appendChild(g);
+    var dica = comDica(area), letras = Math.floor(esq / 7.4);
+    s.itens.forEach(function (x, i) {
+      var y = i * faixa + 8, w = Math.max(2, x.valor / max * (L - esq - dir)), r = Math.min(4, w / 2);
+      var nome = String(x.nome), curto = nome.length > letras ? nome.slice(0, letras - 1) + '…' : nome;
+      var grupo = criar('g', {});
+      grupo.appendChild(criar('rect', { x: 0, y: i * faixa, width: L, height: faixa, fill: 'transparent' }));
+      grupo.appendChild(criar('text', { x: esq - 10, y: y + 16, 'text-anchor': 'end' }, curto));
+      grupo.appendChild(criar('path', { d: 'M' + esq + ' ' + y + 'h' + (w - r) + 'q' + r + ' 0 ' + r + ' ' + r + 'v' + (22 - 2 * r) + 'q0 ' + r + ' -' + r + ' ' + r + 'h-' + (w - r) + 'z', fill: CORES[0] }));
+      grupo.appendChild(criar('text', { x: esq + w + 8, y: y + 16, class: 'forte' }, formatar(x.valor, s)));
+      grupo.addEventListener('pointermove', function () {
+        var parte = s.formato === 'percentual' || !soma ? '' : '\n' + formatar(x.valor / soma * 100, { formato: 'percentual' }) + ' do total';
+        dica.mostrar(nome + ': ' + formatar(x.valor, s) + parte, esq, y + 4);
+      });
+      grupo.addEventListener('pointerleave', dica.esconder);
+      g.appendChild(grupo);
+    });
+  }
+
+  function tabela(colunas, linhas) {
+    var cab = criar('tr'), corpo = criar('tbody'), t = criar('table', {}, criar('thead', {}, cab), corpo);
+    var num = function (c) { return c.formato || c.somar ? { class: 'num' } : {}; };
+    colunas.forEach(function (c) { cab.appendChild(criar('th', num(c), c.nome)); });
+    linhas.forEach(function (l) {
+      var tr = criar('tr'); corpo.appendChild(tr);
+      l.forEach(function (v, i) { tr.appendChild(criar('td', num(colunas[i]), formatar(v, colunas[i]))); });
+    });
+    if (colunas.some(function (c) { return c.somar; })) {
+      var tr = criar('tr');
+      colunas.forEach(function (c, i) {
+        tr.appendChild(criar('td', num(c), c.somar ? formatar(linhas.reduce(function (s, l) { return s + l[i]; }, 0), c) : i === 0 ? 'Total' : ''));
+      });
+      t.appendChild(criar('tfoot', {}, tr));
+    }
+    return criar('div', { class: 'rolagem' }, t);
+  }
+
+  function secao(s) {
+    var c = criar('section', { class: 'cartao bloco' }, criar('h2', {}, s.titulo), s.descricao ? criar('p', { class: 'apoio' }, s.descricao) : null);
+    if (s.tipo === 'texto') {
+      var ul = criar('ul'); s.itens.forEach(function (x) { ul.appendChild(criar('li', {}, x)); }); c.appendChild(ul);
+    } else if (s.tipo === 'tabela') c.appendChild(tabela(s.colunas, s.linhas));
+    else {
+      var linha = s.tipo === 'linha', area = criar('div', { class: 'grafico' }), largura = 0;
+      if (linha && s.series.length > 1) {
+        var leg = criar('div', { class: 'legenda' });
+        s.series.forEach(function (x, j) { leg.appendChild(criar('span', {}, criar('i', { style: 'background:' + CORES[j] }), x.nome)); });
+        c.appendChild(leg);
+      }
+      c.appendChild(area);
+      var desenhar = function (w) { largura = w; area.textContent = ''; (linha ? desenharLinha : desenharBarras)(s, area, w); };
+      var imprimindo = false;
+      new ResizeObserver(function () {
+        var w = area.clientWidth;
+        if (!imprimindo && w >= 80 && Math.abs(w - largura) >= 2) desenhar(w);
+      }).observe(area);
+      // No papel, o gráfico é redesenhado na largura da folha para o texto continuar legível.
+      window.addEventListener('beforeprint', function () { imprimindo = true; desenhar(660); });
+      window.addEventListener('afterprint', function () { imprimindo = false; if (area.clientWidth >= 80) desenhar(area.clientWidth); });
+      var f = { formato: s.formato || 'numero', unidade: s.unidade, casas: s.casas }, com = function (nome) { return { nome: nome, formato: f.formato, unidade: f.unidade, casas: f.casas }; };
+      c.appendChild(criar('details', {}, criar('summary', {}, 'Ver os números'), linha
+        ? tabela([{ nome: 'Período' }].concat(s.series.map(function (x) { return com(x.nome); })), s.periodos.map(function (p, i) { return [p].concat(s.series.map(function (x) { return x.valores[i]; })); }))
+        : tabela([{ nome: 'Item' }, com('Valor')], s.itens.map(function (x) { return [x.nome, x.valor]; }))));
+    }
+    if (s.nota) c.appendChild(criar('p', { class: 'apoio', style: 'margin-top:12px' }, s.nota));
+    return c;
+  }
+
+  function indicador(k) {
+    var c = criar('div', { class: 'cartao' }, criar('p', { class: 'apoio' }, k.nome), criar('p', { class: 'valor' }, formatar(k.valor, k)));
+    if (k.meta !== undefined) {
+      var bom = k.melhor === 'maior' ? k.valor >= k.meta : k.valor <= k.meta;
+      c.appendChild(criar('p', { class: 'situacao' }, criar('span', { class: 'marca ' + (bom ? 'bom' : 'ruim'), 'aria-hidden': 'true' }, bom ? '✓' : '!'), (bom ? 'Na meta' : 'Fora da meta') + ' (' + formatar(k.meta, k) + ')'));
+    }
+    if (k.anterior !== undefined) c.appendChild(criar('p', { class: 'apoio' }, 'Anterior: ' + formatar(k.anterior, k)));
+    return c;
+  }
+
+  var erros = conferir();
+  if (erros.length) {
+    var ul = criar('ul'); erros.forEach(function (x) { ul.appendChild(criar('li', {}, x)); });
+    pagina.appendChild(criar('div', { class: 'cartao erro' }, criar('h2', {}, 'Os dados precisam de correção'), criar('p', { class: 'apoio' }, 'Corrija o arquivo dados.js e recarregue a página. Se usou IA para gerá-lo, copie a lista abaixo e peça a correção.'), ul));
+    return;
+  }
+
+  document.title = D.titulo;
+  function botao(texto, acao) { var b = criar('button', { type: 'button' }, texto); b.addEventListener('click', acao); return b; }
+  function salvar() {
+    var copia = original.cloneNode(true), sc = copia.querySelector('script[src="dados.js"]');
+    if (sc) { sc.removeAttribute('src'); sc.textContent = 'window.DADOS = ' + JSON.stringify(D).replace(/</g, '\\u003c') + ';'; }
+    var a = criar('a', { href: URL.createObjectURL(new Blob(['<!DOCTYPE html>\n' + copia.outerHTML], { type: 'text/html' })), download: D.titulo.replace(/[\\/:*?"<>|]/g, '-') + '.html' });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  pagina.appendChild(criar('div', { class: 'barra-acoes' }, botao('Apresentar', function () { apresentar(true); }), botao('Imprimir ou salvar em PDF', function () { window.print(); }), botao('Salvar em um arquivo', salvar)));
+
+  var abertura = criar('section', { class: 'bloco' }, criar('h1', {}, D.titulo), criar('p', { class: 'apoio' }, [D.periodo, D.responsavel, D.atualizadoEm && 'Atualizado em ' + D.atualizadoEm].filter(Boolean).join('  |  ')));
+  if (D.decisao) abertura.appendChild(criar('div', { class: 'cartao decisao' }, criar('p', { class: 'apoio' }, D.decisao.rotulo || 'Decisão necessária'), criar('strong', {}, D.decisao.texto), criar('p', { class: 'apoio' }, [D.decisao.quem && 'Quem decide: ' + D.decisao.quem, D.decisao.ate && 'Até: ' + D.decisao.ate].filter(Boolean).join('  |  '))));
+  if ((D.indicadores || []).length) {
+    var grade = criar('div', { class: 'indicadores' }); D.indicadores.forEach(function (k) { grade.appendChild(indicador(k)); }); abertura.appendChild(grade);
+  }
+  pagina.appendChild(abertura);
+  (D.secoes || []).forEach(function (s) { pagina.appendChild(secao(s)); });
+  if (D.fonte) pagina.appendChild(criar('footer', { class: 'apoio' }, 'Fonte: ' + D.fonte));
+
+  var blocos = [].slice.call(document.querySelectorAll('.bloco')), atual = 0, contador = criar('span');
+  document.body.appendChild(criar('div', { class: 'navegacao' }, contador, botao('Anterior', function () { ir(-1); }), botao('Próximo', function () { ir(1); }), botao('Sair', function () { apresentar(false); })));
+  function ir(d) {
+    atual = Math.max(0, Math.min(blocos.length - 1, atual + d));
+    blocos.forEach(function (b, i) { b.classList.toggle('ativo', i === atual); });
+    contador.textContent = (atual + 1) + ' de ' + blocos.length; window.scrollTo(0, 0);
+  }
+  function apresentar(sim) {
+    document.body.classList.toggle('apresentando', sim);
+    if (sim) { atual = 0; ir(0); }
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!document.body.classList.contains('apresentando')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') ir(1);
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') ir(-1);
+    else if (e.key === 'Escape') apresentar(false);
+  });
+})();
+</script>
+</body>
+</html>

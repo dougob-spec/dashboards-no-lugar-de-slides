@@ -1,0 +1,12 @@
+# Dados de trabalho não vão para o repositório
+dados-reais/*
+!dados-reais/LEIA-ME.md
+*.xlsx
+*.xls
+*.csv
+*.pdf
+
+# Arquivos do sistema
+.DS_Store
+Thumbs.db
+desktop.ini
